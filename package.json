@@ -1,0 +1,17 @@
+{
+  "name": "heatmap",
+  "version": "2.0.0",
+  "description": "Click heatmap library – track and visualize user click behavior on websites",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "keywords": ["heatmap", "click-tracking", "analytics", "puppeteer"],
+  "license": "MIT",
+  "dependencies": {
+    "better-sqlite3": "^11.7.0",
+    "express": "^4.21.0",
+    "express-rate-limit": "^7.4.0",
+    "puppeteer": "^23.6.0"
+  }
+}

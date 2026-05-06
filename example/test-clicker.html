@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Heatmap Click Tester</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: #f5f5f5;
+      color: #333;
+      min-height: 100vh;
+    }
+    .toolbar {
+      background: #16213e;
+      color: #e0e0e0;
+      padding: 10px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 0.9rem;
+    }
+    .toolbar h1 { font-size: 1.2rem; color: #e94560; }
+    .toolbar input {
+      padding: 6px 10px;
+      border-radius: 4px;
+      border: 1px solid #0f3460;
+      background: #1a1a2e;
+      color: #e0e0e0;
+      font-size: 0.85rem;
+      width: 280px;
+    }
+    .toolbar button {
+      padding: 6px 14px;
+      border-radius: 4px;
+      border: none;
+      background: #e94560;
+      color: #fff;
+      cursor: pointer;
+      font-size: 0.85rem;
+      font-weight: 500;
+    }
+    .toolbar button:hover { background: #c23152; }
+    .toolbar button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .toolbar .status {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .toolbar .dot {
+      width: 10px; height: 10px;
+      border-radius: 50%;
+      background: #4caf50;
+      display: inline-block;
+    }
+    .toolbar .dot.error { background: #e94560; }
+    .page-area {
+      max-width: 1000px;
+      margin: 20px auto;
+      background: #fff;
+      border-radius: 8px;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.1);
+      min-height: 600px;
+      cursor: crosshair;
+      position: relative;
+      overflow: hidden;
+    }
+    .page-header {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: #fff;
+      padding: 30px;
+      text-align: center;
+    }
+    .page-header h2 { font-size: 1.8rem; margin-bottom: 8px; }
+    .page-header p { opacity: 0.9; }
+    .page-content {
+      padding: 30px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 20px;
+    }
+    .card {
+      background: #fafafa;
+      border: 1px solid #e0e0e0;
+      border-radius: 8px;
+      padding: 20px;
+      text-align: center;
+      transition: box-shadow 0.2s;
+      cursor: pointer;
+    }
+    .card:hover { box-shadow: 0 4px 16px rgba(0,0,0,0.1); }
+    .card h3 { font-size: 1.1rem; margin-bottom: 6px; color: #764ba2; }
+    .card p { font-size: 0.85rem; color: #666; }
+    .btn-row {
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+      flex-wrap: wrap;
+      padding: 0 30px 30px;
+    }
+    .fake-btn {
+      padding: 12px 28px;
+      border-radius: 6px;
+      border: none;
+      color: #fff;
+      font-size: 1rem;
+      cursor: pointer;
+      font-weight: 500;
+      transition: transform 0.1s;
+    }
+    .fake-btn:active { transform: scale(0.96); }
+    .btn-primary { background: #e94560; }
+    .btn-secondary { background: #0f3460; }
+    .btn-success { background: #2e7d32; }
+    .click-indicator {
+      position: absolute;
+      width: 16px; height: 16px;
+      border-radius: 50%;
+      background: rgba(233, 69, 96, 0.7);
+      pointer-events: none;
+      animation: clickPulse 0.6s ease-out forwards;
+      transform: translate(-50%, -50%);
+    }
+    @keyframes clickPulse {
+      0% { transform: translate(-50%, -50%) scale(0.5); opacity: 1; }
+      100% { transform: translate(-50%, -50%) scale(2.5); opacity: 0; }
+    }
+    .log-panel {
+      max-width: 1000px;
+      margin: 0 auto 30px;
+      background: #1a1a2e;
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    .log-panel h3 {
+      background: #16213e;
+      color: #e0e0e0;
+      padding: 10px 16px;
+      font-size: 0.9rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .log-panel h3 span { color: #e94560; font-weight: 600; }
+    .log-list {
+      max-height: 200px;
+      overflow-y: auto;
+      padding: 8px;
+      font-family: "Courier New", monospace;
+      font-size: 0.8rem;
+      color: #a0d0a0;
+    }
+    .log-list .entry {
+      padding: 3px 0;
+      border-bottom: 1px solid #0f3460;
+    }
+    .log-list .entry.fail { color: #e94560; }
+    .log-list .entry.flush { color: #667eea; }
+    .help {
+      max-width: 1000px;
+      margin: 0 auto 20px;
+      padding: 12px 16px;
+      background: #fff3cd;
+      border-radius: 6px;
+      font-size: 0.85rem;
+      color: #856404;
+    }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <h1>🔥 Heatmap Click Tester</h1>
+    <div>
+      <label for="backend-url" style="margin-right:6px;">Backend:</label>
+      <input type="text" id="backend-url" value="http://localhost:3000/click-data" placeholder="http://localhost:3000/click-data">
+    </div>
+    <div style="display:flex;gap:8px;">
+      <button id="btn-clear">Log leeren</button>
+    </div>
+    <div class="status">
+      <span class="dot" id="status-dot"></span>
+      <span id="status-text">Bereit</span>
+      <span id="click-count" style="margin-left:8px;color:#a0a0b0;">(0 Klicks)</span>
+    </div>
+  </div>
+
+    <div class="help">
+      💡 <strong>So funktioniert's:</strong> Klicke auf einen beliebigen Bereich der grauen Seitenfläche unten. Die Klicks werden von <code>collector.js</code> gesammelt und gebatched an das Backend gesendet. Die roten Pulse zeigen registrierte Klicks an.
+    </div>
+
+  <div class="page-area" id="page-area">
+    <div class="page-header">
+      <h2>Test-Seite</h2>
+      <p>Klicke irgendwo auf diese Seite, um Click-Daten zu generieren.</p>
+    </div>
+    <div class="page-content">
+      <div class="card"><h3>📦 Produkt A</h3><p>Hier klicken</p></div>
+      <div class="card"><h3>⭐ Produkt B</h3><p>Oder hier</p></div>
+      <div class="card"><h3>🔧 Produkt C</h3><p>Überall geht</p></div>
+      <div class="card"><h3>📊 Produkt D</h3><p>Koordinaten zählen</p></div>
+    </div>
+    <div class="btn-row">
+      <button class="fake-btn btn-primary">Call to Action</button>
+      <button class="fake-btn btn-secondary">Mehr erfahren</button>
+      <button class="fake-btn btn-success">Jetzt kaufen</button>
+    </div>
+  </div>
+
+  <div class="log-panel">
+    <h3>📋 Sendelog <span id="batch-count">0 Batches gesendet</span></h3>
+    <div class="log-list" id="log-list">
+      <div class="entry">Warte auf Klicks...</div>
+    </div>
+  </div>
+
+    <script src="http://localhost:3000/collector.js" data-endpoint="http://localhost:3000/click-data"></script>
+    <script>
+      (function () {
+        "use strict";
+
+        // ── DOM-Referenzen ──────────────────────────────────────────
+        var pageArea = document.getElementById("page-area");
+        var logList = document.getElementById("log-list");
+        var statusDot = document.getElementById("status-dot");
+        var statusText = document.getElementById("status-text");
+        var clickCountEl = document.getElementById("click-count");
+        var batchCountEl = document.getElementById("batch-count");
+        var btnClear = document.getElementById("btn-clear");
+        var endpointInput = document.getElementById("backend-url");
+
+        var totalClicks = 0;
+
+        // ── Logging ─────────────────────────────────────────────────
+        function log(msg, cssClass) {
+          var entry = document.createElement("div");
+          entry.className = "entry" + (cssClass ? " " + cssClass : "");
+          var now = new Date();
+          var ts =
+            now.getHours().toString().padStart(2, "0") +
+            ":" +
+            now.getMinutes().toString().padStart(2, "0") +
+            ":" +
+            now.getSeconds().toString().padStart(2, "0");
+          entry.textContent = "[" + ts + "] " + msg;
+          logList.insertBefore(entry, logList.firstChild);
+          // Maximal 100 Einträge
+          while (logList.children.length > 100) {
+            logList.removeChild(logList.lastChild);
+          }
+        }
+
+        function updateUI() {
+          clickCountEl.textContent = "(" + totalClicks + " Klicks)";
+          batchCountEl.textContent = "Sammelt via collector.js";
+          statusDot.className = "dot";
+          statusText.textContent = "Bereit";
+        }
+
+        // ── Klick-Indikator ─────────────────────────────────────────
+        function showClickIndicator(x, y) {
+          var dot = document.createElement("div");
+          dot.className = "click-indicator";
+          dot.style.left = x + "px";
+          dot.style.top = y + "px";
+          pageArea.appendChild(dot);
+          dot.addEventListener("animationend", function () {
+            dot.remove();
+          });
+        }
+
+        // ── Click-Handler (nur visuelles Feedback + Log) ────────────
+        function onPageClick(event) {
+          // Ignoriere Klicks auf Toolbar, Log-Panel und Hilfe
+          if (event.target.closest(".toolbar") || event.target.closest(".log-panel") || event.target.closest(".help")) {
+            return;
+          }
+
+          var rect = pageArea.getBoundingClientRect();
+          var x = event.clientX - rect.left;
+          var y = event.clientY - rect.top;
+
+          // Ignoriere Klicks außerhalb des pageArea
+          if (x < 0 || y < 0 || x > rect.width || y > rect.height) return;
+
+          totalClicks++;
+          showClickIndicator(x, y);
+          log("Klick registriert bei (" + Math.round(x) + ", " + Math.round(y) + ") – collector.js sendet gebatched");
+          updateUI();
+        }
+
+        // ── Event-Listener ──────────────────────────────────────────
+        pageArea.addEventListener("click", onPageClick, { passive: true });
+
+        endpointInput.addEventListener("change", function () {
+          // collector.js liest window.HEATMAP_ENDPOINT, also setzen wir es global
+          var newEndpoint = endpointInput.value;
+          window.HEATMAP_ENDPOINT = newEndpoint;
+          log("Endpoint geändert auf: " + newEndpoint + " (nur für zukünftige collector.js-Instanzen)");
+        });
+
+        btnClear.addEventListener("click", function () {
+          logList.innerHTML = '<div class="entry">Log geleert.</div>';
+          totalClicks = 0;
+          updateUI();
+        });
+
+        // ── Initial ─────────────────────────────────────────────────
+        log("Test-Seite bereit – collector.js sammelt & sendet Klicks gebatched.");
+        updateUI();
+      })();
+    </script>
+</body>
+</html>
