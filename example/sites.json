@@ -1,0 +1,5 @@
+[
+  "https://example.com/*",
+  "https://shop.example.com/*",
+  "http://localhost:8080/*"
+]
